@@ -1,0 +1,30 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Siapkan project (pakai XHC-Terminal.zip kalau ada, kalau tidak pakai file di root)
+        run: |
+          if [ -f XHC-Terminal.zip ]; then
+            unzip -q -o XHC-Terminal.zip -d _src
+            echo "SRC=_src/TermPanel" >> "$GITHUB_ENV"
+          else
+            echo "SRC=." >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - run: gradle assembleDebug --no-daemon
+        working-directory: ${{ env.SRC }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XHC-Terminal-apk
+          path: ${{ env.SRC }}/app/build/outputs/apk/debug/app-debug.apk
