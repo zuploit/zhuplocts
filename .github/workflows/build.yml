@@ -7,23 +7,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Siapkan project (pakai XHC-Terminal.zip kalau ada, kalau tidak pakai file di root)
+
+      - name: Cari project Gradle (root / zip apa pun)
         run: |
-          if [ -f XHC-Terminal.zip ]; then
-            unzip -q -o XHC-Terminal.zip -d _src
-            echo "SRC=_src/TermPanel" >> "$GITHUB_ENV"
-          else
-            echo "SRC=." >> "$GITHUB_ENV"
+          shopt -s nullglob
+          if [ ! -f settings.gradle.kts ] && [ ! -f settings.gradle ]; then
+            for z in *.zip; do
+              d="_src/$(basename "$z" .zip | tr -c 'A-Za-z0-9._-' '_')"
+              mkdir -p "$d"
+              unzip -q -o "$z" -d "$d" || true
+            done
           fi
+          SRC=$(find . \( -name 'settings.gradle.kts' -o -name 'settings.gradle' \) -not -path './.git/*' -not -path '*/build/*' \
+                | xargs -r -n1 dirname | awk '{print length, $0}' | sort -n | head -1 | cut -d' ' -f2-)
+          if [ -z "$SRC" ]; then
+            echo "Error: settings.gradle(.kts) tidak ketemu. Isi repo:"
+            ls -la
+            exit 1
+          fi
+          echo "Project ketemu di: $SRC"
+          echo "SRC=$SRC" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
+
       - run: gradle assembleDebug --no-daemon
         working-directory: ${{ env.SRC }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: XHC-Terminal-apk
